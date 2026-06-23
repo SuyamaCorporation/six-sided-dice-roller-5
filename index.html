@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>カスタム ダイス ローラー d4-d100</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+.dice-face {
+  width: 64px; height: 64px;
+  perspective: 200px;
+  display: inline-block;
+}
+.dice-inner {
+  width: 64px; height: 64px;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.34,1.56,0.64,1);
+  background: linear-gradient(135deg,#6366f1,#8b5cf6);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.4rem; font-weight: bold; color: white;
+  box-shadow: 0 4px 16px rgba(99,102,241,0.5);
+}
+.dice-inner.rolling {
+  animation: diceRoll 0.6s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes diceRoll {
+  0%   { transform: rotateX(0deg) rotateY(0deg); }
+  25%  { transform: rotateX(180deg) rotateY(90deg); }
+  50%  { transform: rotateX(360deg) rotateY(180deg); }
+  75%  { transform: rotateX(270deg) rotateY(270deg); }
+  100% { transform: rotateX(360deg) rotateY(360deg); }
+}
+.die-btn {
+  transition: all 0.15s;
+  user-select: none;
+}
+.die-btn.selected {
+  ring: 2px;
+}
+</style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen flex flex-col items-center py-6 px-4">
+<h1 class="text-2xl font-bold mb-1 text-purple-300">カスタム ダイス ローラー</h1>
+<p class="text-xs text-gray-500 mb-4">TRPG向けダイスロール・娯楽用途</p>
+
+<!-- Die type selection -->
+<div class="flex flex-wrap gap-2 mb-4 justify-center" role="group" aria-label="ダイス種類選択">
+  <button class="die-btn px-3 py-2 rounded-lg bg-gray-800 hover:bg-purple-700 font-bold text-sm" data-sides="4" aria-pressed="false">d4</button>
+  <button class="die-btn px-3 py-2 rounded-lg bg-gray-800 hover:bg-purple-700 font-bold text-sm selected bg-purple-700 ring-2 ring-purple-400" data-sides="6" aria-pressed="true">d6</button>
+  <button class="die-btn px-3 py-2 rounded-lg bg-gray-800 hover:bg-purple-700 font-bold text-sm" data-sides="8" aria-pressed="false">d8</button>
+  <button class="die-btn px-3 py-2 rounded-lg bg-gray-800 hover:bg-purple-700 font-bold text-sm" data-sides="10" aria-pressed="false">d10</button>
+  <button class="die-btn px-3 py-2 rounded-lg bg-gray-800 hover:bg-purple-700 font-bold text-sm" data-sides="12" aria-pressed="false">d12</button>
+  <button class="die-btn px-3 py-2 rounded-lg bg-gray-800 hover:bg-purple-700 font-bold text-sm" data-sides="20" aria-pressed="false">d20</button>
+  <button class="die-btn px-3 py-2 rounded-lg bg-gray-800 hover:bg-purple-700 font-bold text-sm" data-sides="100" aria-pressed="false">d100</button>
+</div>
+
+<!-- Count and modifier -->
+<div class="flex gap-4 mb-4 items-end flex-wrap justify-center">
+  <div>
+    <label for="diceCount" class="block text-xs text-gray-400 mb-1">個数</label>
+    <div class="flex items-center gap-1">
+      <button id="countMinus" class="w-7 h-7 rounded bg-gray-700 hover:bg-gray-600 text-lg font-bold leading-none" aria-label="個数を減らす">−</button>
+      <input type="number" id="diceCount" value="1" min="1" max="10" class="w-12 text-center bg-gray-800 border border-gray-600 rounded py-1 font-bold" aria-label="ダイス個数">
+      <button id="countPlus" class="w-7 h-7 rounded bg-gray-700 hover:bg-gray-600 text-lg font-bold leading-none" aria-label="個数を増やす">＋</button>
+    </div>
+  </div>
+  <div>
+    <label for="modifier" class="block text-xs text-gray-400 mb-1">修正値</label>
+    <div class="flex items-center gap-1">
+      <button id="modMinus" class="w-7 h-7 rounded bg-gray-700 hover:bg-gray-600 text-lg font-bold leading-none" aria-label="修正値を減らす">−</button>
+      <input type="number" id="modifier" value="0" min="-99" max="99" class="w-14 text-center bg-gray-800 border border-gray-600 rounded py-1 font-bold" aria-label="修正値">
+      <button id="modPlus" class="w-7 h-7 rounded bg-gray-700 hover:bg-gray-600 text-lg font-bold leading-none" aria-label="修正値を増やす">＋</button>
+    </div>
+  </div>
+  <button id="btnRoll" class="px-6 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg font-bold text-lg shadow-lg shadow-purple-900">ロール！</button>
+</div>
+
+<!-- Dice display -->
+<div id="diceDisplay" class="flex flex-wrap gap-3 justify-center mb-4 min-h-[80px] items-center"></div>
+
+<!-- Results -->
+<div id="resultsBox" class="hidden bg-gray-800 rounded-xl px-6 py-4 mb-4 w-full max-w-md text-center">
+  <div class="text-4xl font-bold text-purple-300 mb-1" id="totalResult">-</div>
+  <div class="text-xs text-gray-400 mb-2" id="rollFormula"></div>
+  <div class="grid grid-cols-3 gap-2 text-sm mb-3">
+    <div class="bg-gray-700 rounded p-2">
+      <div class="text-gray-400 text-xs">最大</div>
+      <div id="maxVal" class="font-bold text-green-400">-</div>
+    </div>
+    <div class="bg-gray-700 rounded p-2">
+      <div class="text-gray-400 text-xs">最小</div>
+      <div id="minVal" class="font-bold text-red-400">-</div>
+    </div>
+    <div class="bg-gray-700 rounded p-2">
+      <div class="text-gray-400 text-xs">平均</div>
+      <div id="avgVal" class="font-bold text-blue-400">-</div>
+    </div>
+  </div>
+  <button id="btnShare" class="px-4 py-1 bg-indigo-700 hover:bg-indigo-600 rounded text-sm" aria-label="結果をコピー">シェアテキスト生成</button>
+  <div id="shareText" class="hidden mt-2 text-xs bg-gray-900 rounded p-2 text-left break-all text-gray-300 font-mono"></div>
+</div>
+
+<!-- History -->
+<div class="w-full max-w-md">
+  <div class="flex justify-between items-center mb-2">
+    <h2 class="text-sm font-semibold text-gray-400">ロール履歴（最新30件）</h2>
+    <button id="btnClear" class="text-xs text-gray-500 hover:text-red-400">クリア</button>
+  </div>
+  <div id="historyList" class="space-y-1 text-xs max-h-60 overflow-y-auto"></div>
+</div>
+
+<p class="text-xs text-gray-600 mt-6">本アプリは娯楽用途のみ。ギャンブル等の実際の意思決定に使用しないこと。</p>
+
+<script>
+const STORAGE_KEY = 'app-factory-six-sided-dice-roller-v1';
+let selectedSides = 6;
+let history = [];
+let lastRolls = [];
+let lastTotal = 0;
+
+function loadData() {
+  try { const d = JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}'); history = d.history||[]; } catch(e){ history=[]; }
+}
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({history}));
+}
+
+function getCount() { return Math.min(10, Math.max(1, parseInt(document.getElementById('diceCount').value)||1)); }
+function getMod() { return Math.min(99, Math.max(-99, parseInt(document.getElementById('modifier').value)||0)); }
+
+// Die type buttons
+document.querySelectorAll('.die-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.die-btn').forEach(b => {
+      b.classList.remove('bg-purple-700','ring-2','ring-purple-400');
+      b.setAttribute('aria-pressed','false');
+    });
+    btn.classList.add('bg-purple-700','ring-2','ring-purple-400');
+    btn.setAttribute('aria-pressed','true');
+    selectedSides = parseInt(btn.dataset.sides);
+  });
+});
+
+document.getElementById('countMinus').addEventListener('click', () => {
+  const el = document.getElementById('diceCount');
+  el.value = Math.max(1, parseInt(el.value)-1);
+});
+document.getElementById('countPlus').addEventListener('click', () => {
+  const el = document.getElementById('diceCount');
+  el.value = Math.min(10, parseInt(el.value)+1);
+});
+document.getElementById('modMinus').addEventListener('click', () => {
+  const el = document.getElementById('modifier');
+  el.value = Math.max(-99, parseInt(el.value)-1);
+});
+document.getElementById('modPlus').addEventListener('click', () => {
+  const el = document.getElementById('modifier');
+  el.value = Math.min(99, parseInt(el.value)+1);
+});
+
+function getDiceColor(sides) {
+  const map = { 4:'#f97316',6:'#8b5cf6',8:'#06b6d4',10:'#10b981',12:'#3b82f6',20:'#ec4899',100:'#f59e0b' };
+  return map[sides] || '#8b5cf6';
+}
+
+function roll() {
+  const count = getCount();
+  const mod = getMod();
+  const rolls = Array.from({length:count}, () => Math.floor(Math.random()*selectedSides)+1);
+  const sum = rolls.reduce((a,b)=>a+b,0);
+  const total = sum + mod;
+  lastRolls = rolls;
+  lastTotal = total;
+
+  // Animate dice
+  const display = document.getElementById('diceDisplay');
+  display.innerHTML = '';
+  const color = getDiceColor(selectedSides);
+  rolls.forEach((val, i) => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'dice-face';
+    wrapper.innerHTML = `<div class="dice-inner rolling" style="background:linear-gradient(135deg,${color}cc,${color})" id="die_${i}">
+      <span style="opacity:0">${val}</span>
+    </div>`;
+    display.appendChild(wrapper);
+    const inner = wrapper.querySelector('.dice-inner');
+    // Show value after animation
+    setTimeout(() => {
+      inner.classList.remove('rolling');
+      inner.querySelector('span').style.opacity = '1';
+    }, 600 + i * 80);
+  });
+
+  // Stats
+  const maxV = Math.max(...rolls), minV = Math.min(...rolls), avgV = (sum/count).toFixed(1);
+  const modStr = mod > 0 ? `+${mod}` : mod < 0 ? `${mod}` : '';
+  const formula = `${count}d${selectedSides}${modStr} = [${rolls.join(', ')}]${modStr}`;
+
+  setTimeout(() => {
+    document.getElementById('totalResult').textContent = total;
+    document.getElementById('rollFormula').textContent = formula;
+    document.getElementById('maxVal').textContent = maxV;
+    document.getElementById('minVal').textContent = minV;
+    document.getElementById('avgVal').textContent = avgV;
+    document.getElementById('resultsBox').classList.remove('hidden');
+    document.getElementById('shareText').classList.add('hidden');
+  }, 700 + count * 80);
+
+  // History
+  const now = new Date();
+  const entry = {
+    sides: selectedSides, count, mod, rolls, total,
+    time: now.toLocaleTimeString('ja-JP', {hour:'2-digit',minute:'2-digit',second:'2-digit'})
+  };
+  history.unshift(entry);
+  if (history.length > 30) history = history.slice(0,30);
+  saveData();
+  renderHistory();
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  if (history.length === 0) { list.innerHTML = '<div class="text-gray-600">履歴なし</div>'; return; }
+  list.innerHTML = history.map((h,i) => {
+    const modStr = h.mod > 0 ? `+${h.mod}` : h.mod < 0 ? `${h.mod}` : '';
+    return `<div class="flex justify-between items-center bg-gray-800 rounded px-3 py-1">
+      <span class="text-gray-400">${h.time}</span>
+      <span class="font-mono">${h.count}d${h.sides}${modStr}</span>
+      <span class="text-gray-400">[${h.rolls.join(',')}]</span>
+      <span class="font-bold text-purple-300">${h.total}</span>
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('btnRoll').addEventListener('click', roll);
+document.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') { if (e.target === document.body) { e.preventDefault(); roll(); } } });
+
+document.getElementById('btnShare').addEventListener('click', () => {
+  const shareEl = document.getElementById('shareText');
+  const mod = getMod();
+  const modStr = mod > 0 ? `+${mod}` : mod < 0 ? `${mod}` : '';
+  const text = `🎲 ${getCount()}d${selectedSides}${modStr}のロール結果\n出目: [${lastRolls.join(', ')}]\n合計: ${lastTotal}\n最大: ${Math.max(...lastRolls)} / 最小: ${Math.min(...lastRolls)}\n---\n#DiceRoller #TRPG`;
+  shareEl.textContent = text;
+  shareEl.classList.remove('hidden');
+  navigator.clipboard?.writeText(text).then(() => {
+    document.getElementById('btnShare').textContent = 'コピー完了！';
+    setTimeout(() => document.getElementById('btnShare').textContent = 'シェアテキスト生成', 2000);
+  });
+});
+
+document.getElementById('btnClear').addEventListener('click', () => {
+  history = [];
+  saveData();
+  renderHistory();
+});
+
+loadData();
+renderHistory();
+</script>
+</body>
+</html>
